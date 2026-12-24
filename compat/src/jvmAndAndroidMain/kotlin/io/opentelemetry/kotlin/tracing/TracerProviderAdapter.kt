@@ -19,7 +19,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 @OptIn(ExperimentalApi::class)
 internal class TracerProviderAdapter(
-    private val tracerProvider: OtelJavaTracerProvider,
+    internal val tracerProvider: OtelJavaTracerProvider,
     private val sdkErrorHandler: SdkErrorHandler,
     private val timeoutMs: Long = COMPAT_DEFAULT_TIMEOUT_MS,
 ) : TracerProvider, TelemetryCloseable {

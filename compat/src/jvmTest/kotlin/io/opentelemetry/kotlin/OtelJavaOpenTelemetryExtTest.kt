@@ -18,6 +18,7 @@ import org.junit.Test
 import kotlin.test.AfterTest
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertSame
 
 @OptIn(ExperimentalApi::class)
 internal class OtelJavaOpenTelemetryExtTest {
@@ -31,6 +32,29 @@ internal class OtelJavaOpenTelemetryExtTest {
     fun testToOtelKotlinApi() {
         val otel = OtelJavaOpenTelemetry.noop().toOtelKotlinApi().also(sdks::track)
         checkNotNull(otel)
+    }
+
+    @Test
+    fun testToOtelJavaApiReturnsOriginalJavaInstance() {
+        val fixture = createJavaSdkFixture()
+        val otel = fixture.sdk.toOtelKotlinApi().also(sdks::track)
+        assertSame(fixture.sdk, otel.toOtelJavaApi())
+    }
+
+    @Test
+    fun testJavaMetricsRecordedAfterRoundTripReachJavaSdk() {
+        val fixture = createJavaSdkFixture()
+        val javaApi = fixture.sdk.toOtelKotlinApi().also(sdks::track).toOtelJavaApi()
+        val meter = javaApi.meterProvider.get("java-instrumentation")
+
+        meter.counterBuilder("java.counter").build().add(5)
+        meter.histogramBuilder("java.histogram").build().record(2.5)
+
+        val metrics = fixture.metricReader.collect().associateBy { it.name }
+        assertEquals(5L, metrics.getValue("java.counter").longSumData.points.single().value)
+        val histogram = metrics.getValue("java.histogram").histogramData.points.single()
+        assertEquals(1L, histogram.count)
+        assertEquals(2.5, histogram.sum)
     }
 
     @Test

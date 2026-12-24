@@ -3,6 +3,7 @@ package io.opentelemetry.kotlin
 import io.opentelemetry.kotlin.aliases.OtelJavaContext
 import io.opentelemetry.kotlin.aliases.OtelJavaOpenTelemetry
 import io.opentelemetry.kotlin.aliases.OtelJavaOpenTelemetrySdk
+import io.opentelemetry.kotlin.aliases.OtelJavaReadableSpan
 import io.opentelemetry.kotlin.aliases.OtelJavaSdkTracerProvider
 import io.opentelemetry.kotlin.behavior.OpenTelemetryBehavior
 import io.opentelemetry.kotlin.config.DeclarativeBehaviorReader
@@ -19,12 +20,13 @@ import io.opentelemetry.kotlin.error.reportError
 import io.opentelemetry.kotlin.error.setProcessSdkErrorHandler
 import io.opentelemetry.kotlin.framework.SdkTracker
 import io.opentelemetry.kotlin.tracing.Span
-import io.opentelemetry.kotlin.tracing.model.OtelJavaSpanAdapter
+import io.opentelemetry.kotlin.tracing.export.FakeSpanProcessor
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotSame
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -43,17 +45,23 @@ internal class CompatProcessWideStateTest {
 
     @Test
     fun `root-derived context attached from kotlin parents a java span`() {
-        val otel = createCompatOpenTelemetry().also(sdks::track)
+        // opentelemetry-java returns no-op tracers when no span processor is registered.
+        val otel = createCompatOpenTelemetry {
+            tracerProvider { export { FakeSpanProcessor() } }
+        }.also(sdks::track)
         val parent = otel.tracerProvider.getTracer("kotlin").startSpan("parent")
+        assertTrue(parent.spanContext.isValid)
         val scope = Span.storeInContext(Context.root(), parent).attach()
         val child = try {
-            otel.toOtelJavaApi().tracerProvider.get("java").spanBuilder("child").startSpan()
+            val tracer = otel.toOtelJavaApi().tracerProvider.get("java")
+            assertTrue(tracer.isEnabled)
+            tracer.spanBuilder("child").startSpan()
         } finally {
             scope.detach()
             parent.end()
         }
         assertEquals(parent.spanContext.traceId, child.spanContext.traceId)
-        assertEquals(parent.spanContext.spanId, (child as OtelJavaSpanAdapter).span.parent.spanId)
+        assertEquals(parent.spanContext.spanId, assertIs<OtelJavaReadableSpan>(child).parentSpanContext.spanId)
         assertSame(OtelJavaContext.root(), OtelJavaContext.current())
     }
 

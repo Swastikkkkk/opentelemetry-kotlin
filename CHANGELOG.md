@@ -10,6 +10,11 @@
   `OTEL_TRACES_EXPORTER` and `OTEL_LOGS_EXPORTER`. Each known exporter gets its own reader, and
   unknown names are reported and skipped.
   ([#2002](https://github.com/open-telemetry/opentelemetry-kotlin/issues/2002))
+- `toOtelJavaApi()` on an SDK from `toOtelKotlinApi()` returns the original opentelemetry-java
+  instance, and on an SDK from `createCompatOpenTelemetry()` returns the Java SDK providers it
+  delegates to, instead of wrapping the Kotlin API again. Java counters and histograms recorded
+  through it are no longer dropped.
+  ([#1924](https://github.com/open-telemetry/opentelemetry-kotlin/issues/1924))
 
 ## Version 0.12.0 (2026-12-14)
 

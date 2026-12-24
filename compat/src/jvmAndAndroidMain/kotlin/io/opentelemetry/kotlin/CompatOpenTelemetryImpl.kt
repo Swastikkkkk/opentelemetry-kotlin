@@ -1,5 +1,6 @@
 package io.opentelemetry.kotlin
 
+import io.opentelemetry.kotlin.aliases.OtelJavaOpenTelemetry
 import io.opentelemetry.kotlin.config.ConfigProvider
 import io.opentelemetry.kotlin.error.SdkErrorHandler
 import io.opentelemetry.kotlin.export.MutableShutdownState
@@ -18,6 +19,11 @@ internal class CompatOpenTelemetryImpl(
     override val clock: Clock,
     override val propagator: TextMapPropagator,
     internal val sdkErrorHandler: SdkErrorHandler,
+    /**
+     * The opentelemetry-java API that this SDK delegates to. [toOtelJavaApi] returns it instead of
+     * wrapping the Kotlin API again, or wraps the Kotlin API if this is null.
+     */
+    internal val otelJavaApi: OtelJavaOpenTelemetry?,
     private val processWideState: CompatProcessWideState? = null,
     private val timeoutMs: Long = COMPAT_DEFAULT_TIMEOUT_MS,
 ) : OpenTelemetrySdk {

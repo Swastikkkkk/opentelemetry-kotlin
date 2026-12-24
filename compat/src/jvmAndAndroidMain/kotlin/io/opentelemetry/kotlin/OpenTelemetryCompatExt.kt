@@ -22,6 +22,11 @@ import java.util.WeakHashMap
  * End-users should generally not use this function and should call [createCompatOpenTelemetry]
  * or [toOtelKotlinApi] instead.
  *
+ * If the receiver was created by [toOtelKotlinApi], this returns the original opentelemetry-java
+ * instance. If it was created by [createCompatOpenTelemetry], this returns an opentelemetry-java
+ * instance backed by the Java SDK providers that it delegates to. In both cases Java
+ * instrumentation calls the Java SDK directly rather than going through the Kotlin API.
+ *
  * Instances created by [createCompatOpenTelemetry] or [toOtelKotlinApi] share opentelemetry-java's
  * ContextStorage, so the Kotlin and Java APIs share one current context.
  *
@@ -36,6 +41,9 @@ import java.util.WeakHashMap
 public fun OpenTelemetry.toOtelJavaApi(): OtelJavaOpenTelemetry {
     if (this == NoopOpenTelemetry) {
         return OtelJavaOpenTelemetry.noop()
+    }
+    if (this is CompatOpenTelemetryImpl) {
+        otelJavaApi?.let { return it }
     }
     val sdkErrorHandler = when (this) {
         is CompatOpenTelemetryImpl -> this.sdkErrorHandler

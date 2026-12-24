@@ -1,5 +1,7 @@
 package io.opentelemetry.kotlin
 
+import io.opentelemetry.kotlin.aliases.OtelJavaContextPropagators
+import io.opentelemetry.kotlin.aliases.OtelJavaOpenTelemetry
 import io.opentelemetry.kotlin.behavior.OpenTelemetryBehavior
 import io.opentelemetry.kotlin.behavior.toMinimumSdkErrorSeverity
 import io.opentelemetry.kotlin.error.SdkError
@@ -10,6 +12,14 @@ import io.opentelemetry.kotlin.init.CompatOpenTelemetryConfig
 import io.opentelemetry.kotlin.init.CompatSdkConfigFactory
 import io.opentelemetry.kotlin.init.OpenTelemetryConfigDsl
 import io.opentelemetry.kotlin.init.defaultCompatBehaviorReader
+import io.opentelemetry.kotlin.logging.LoggerProvider
+import io.opentelemetry.kotlin.logging.LoggerProviderAdapter
+import io.opentelemetry.kotlin.metrics.MeterProvider
+import io.opentelemetry.kotlin.metrics.MeterProviderAdapter
+import io.opentelemetry.kotlin.propagation.TextMapPropagator
+import io.opentelemetry.kotlin.propagation.toOtelJavaTextMapPropagator
+import io.opentelemetry.kotlin.tracing.TracerProvider
+import io.opentelemetry.kotlin.tracing.TracerProviderAdapter
 
 /**
  * Constructs an [OpenTelemetrySdk] instance that exposes OpenTelemetry as a Kotlin API. The SDK is
@@ -72,7 +82,29 @@ public fun createCompatOpenTelemetry(
         clock = clock,
         propagator = propagator,
         sdkErrorHandler = cfg.sdkErrorHandler,
+        otelJavaApi = otelJavaApiOf(tracerProvider, loggerProvider, meterProvider, propagator),
         processWideState = processWideState,
         timeoutMs = cfg.shutdownTimeoutMs,
+    )
+}
+
+/**
+ * Returns an opentelemetry-java API backed by the Java SDK providers that the compat providers
+ * delegate to, or null if a provider doesn't wrap a Java provider.
+ */
+private fun otelJavaApiOf(
+    tracerProvider: TracerProvider,
+    loggerProvider: LoggerProvider,
+    meterProvider: MeterProvider,
+    propagator: TextMapPropagator,
+): OtelJavaOpenTelemetry? {
+    val javaTracerProvider = (tracerProvider as? TracerProviderAdapter)?.tracerProvider ?: return null
+    val javaLoggerProvider = (loggerProvider as? LoggerProviderAdapter)?.impl ?: return null
+    val javaMeterProvider = (meterProvider as? MeterProviderAdapter)?.impl ?: return null
+    return OtelJavaOpenTelemetrySdk(
+        javaTracerProvider,
+        javaLoggerProvider,
+        javaMeterProvider,
+        OtelJavaContextPropagators.create(propagator.toOtelJavaTextMapPropagator()),
     )
 }
