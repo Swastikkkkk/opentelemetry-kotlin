@@ -1,0 +1,43 @@
+name: tmp-ci
+
+on:
+  push:
+    branches: [ ci-tmp-1924 ]
+
+permissions:
+  contents: read
+
+jobs:
+  gradle-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout Branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Setup Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: |
+            17
+            21
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: true
+
+      - name: Build logic tests
+        run: ./gradlew :build-logic:test --warn
+
+      # By default Kotlin/Native compiles inside the Gradle daemon, where parallel compiles and links
+      # exhaust the daemon heap. Running it in separate processes avoids GC thrashing.
+      - name: Gradle Build
+        run: |
+          ./gradlew ciBuild -x :gradle-integration-test:test --warn \
+            -Pkotlin.native.disableCompilerDaemon=true
+
